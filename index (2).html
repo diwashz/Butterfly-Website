@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flutter Grove: make a butterfly</title>
+<meta name="claude:search" content="A 3D butterfly maker. Colour and pattern a butterfly, name it, release it into a 3D rainforest, then look around, walk and tap plants and creatures to learn about them.">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300..700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff;--mut:#ffffffc0;--bg:#0b2a24;--glass:#0b223099;--grad:linear-gradient(135deg,#ffd23f,#ff5e3a);box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}body{background:var(--bg);color:var(--ink);font:16px/1.4 "Google Sans Flex",system-ui,sans-serif}body.big{font-size:20px}
+canvas#stage{position:fixed;inset:0;touch-action:none}
+header{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}header>*{pointer-events:auto}
+h1{font-size:clamp(1.7em,4vw,2.8em);letter-spacing:-.035em;line-height:1;margin:0;text-shadow:0 2px 12px #0008}h2{margin:0 0 8px;font-size:1.15em}
+.glass{background:radial-gradient(240px at var(--mx,50%) var(--my,0),#ffffff2e,transparent),var(--glass);backdrop-filter:blur(16px);border:1px solid #ffffff38;border-radius:24px;box-shadow:0 20px 50px #0007}
+#panel{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 32px));max-height:70%;overflow:auto;padding:18px}
+button,input{font:inherit;color:var(--ink);background:#ffffff1c;border:1px solid #ffffff45;border-radius:99px;padding:9px 16px;min-height:44px}
+button{cursor:pointer;transition:transform .2s cubic-bezier(.3,2,.5,1),box-shadow .2s}button:hover{transform:translateY(-3px) scale(1.05);box-shadow:0 8px 22px #ff5e3a66}button:active{transform:scale(.92)}
+button[aria-pressed=true],.go{background:var(--grad);color:#2a1000;font-weight:700}
+.sw{width:44px;padding:0}.sw[aria-pressed=true]{outline:3px solid #fff;transform:scale(1.15)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}input{width:100%}
+#tip{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:min(320px,calc(100% - 32px));padding:12px 16px}
+#pad{position:fixed;left:16px;bottom:120px;display:grid;grid-template-columns:repeat(3,48px);gap:4px}#pad button{padding:0}
+@media(max-width:700px){#panel{right:8px;left:8px;width:auto;max-height:46%}#tip{top:130px;bottom:auto;font-size:.85em}#pad{top:220px;bottom:auto}}
+#fx{position:fixed;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(60vmax 40vmax at 88% -5%,#ffb34766,transparent 70%),radial-gradient(35vmax at -5% 55%,#ff5e3a38,transparent 70%),linear-gradient(115deg,transparent 42%,#ffe9a61f 50%,transparent 58%);animation:leak 9s ease-in-out infinite alternate}@keyframes leak{to{opacity:.55;transform:translate(-2%,2%) scale(1.06)}}
+#vig{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 22vmax #021008d0}
+@media(prefers-reduced-motion:reduce){#fx{animation:none}}
+[hidden]{display:none!important}
+header,#panel,#pad,#tip{transition:opacity .5s,translate .5s,visibility .5s}
+body.fly header,body.fly #panel,body.fly #pad{opacity:0;visibility:hidden;translate:0 16px}
+body.fly #tip{opacity:0;left:50%;transform:translateX(-50%);width:max-content;text-align:center;pointer-events:none}body.fly #tip.show{opacity:1}
+#hud{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));display:none;justify-content:space-between;align-items:center}body.fly #hud{display:flex}#hud button{opacity:.6}
+section{animation:in .4s ease}@keyframes in{from{opacity:0;transform:translateY(12px)}}
+</style></head><body>
+<canvas id="stage" aria-label="3D butterfly and rainforest"></canvas>
+<div id="fx"></div><div id="vig"></div>
+<header><h1>Make it fly.</h1><div class="row"><button id="snd" aria-pressed="false">🔈 Forest sounds</button><button id="big" aria-pressed="false">Bigger text</button><button id="say">Read help</button></div></header>
+<div id="hud"><b id="count"></b><button id="exit">✕ Exit flight</button></div>
+<div id="tip" class="glass" aria-live="polite"></div>
+<div id="pad" hidden><span></span><button data-k="w" aria-label="Walk forward">▲</button><span></span><button data-k="a" aria-label="Step left">◀</button><button data-k="s" aria-label="Walk back">▼</button><button data-k="d" aria-label="Step right">▶</button></div>
+<div id="panel" class="glass">
+<section id="s0"><h2>1. Paint your butterfly</h2><div class="row" id="parts"></div><div class="row" id="colours"></div><div class="row" id="pats"></div>
+<div class="row"><button id="rand">✨ Surprise me</button><button id="undo">Undo</button><button class="go" id="n1">Name it →</button></div></section>
+<section id="s1" hidden><h2>2. Name your butterfly</h2><input id="name" maxlength="20" placeholder="Type any name" aria-label="Butterfly name">
+<p>Or pick one:</p><div class="row" id="sugg"></div><div class="row"><button id="more">🎲 More names</button></div><div class="row"><button id="b0">← Back</button><button class="go" id="release">Release it 🌿</button></div></section>
+<section id="s2" hidden><h2 id="done"></h2><p style="color:var(--mut)">Drag to look around, pinch or scroll to zoom, use arrows or WASD to walk. Tap anything to discover it.</p><div class="row"><button id="ride" class="go" aria-pressed="false">🦋 Fly as my butterfly</button><button id="boost" hidden>Boost (hold)</button><button id="follow" aria-pressed="true">Follow my butterfly</button><button id="save" hidden>Save picture</button><button class="go" id="again">Make another</button></div></section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $=i=>document.getElementById(i),T=THREE,R=(a,b)=>a+Math.random()*(b-a);
+const C={Coral:'#ff5e3a',Sun:'#ffd23f',Leaf:'#35c46a',Sea:'#00b7ef',Plum:'#8a5cff',Pink:'#ff77b7',Night:'#141c3a',Snow:'#f6f4ec'};
+const P=['Upper wings','Lower wings','Markings','Body'],PT=['Spots','Veins','Rings'];
+let s={c:['#00b7ef','#8a5cff','#141c3a','#141c3a'],p:0},part=0,hist=[],mode=0,mine,follow=true,flight=0;
+const ren=new T.WebGLRenderer({canvas:$('stage'),antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.6));ren.shadowMap.enabled=true;ren.outputEncoding=T.sRGBEncoding;
+const sc=new T.Scene();sc.background=new T.Color('#6fb7a4');sc.fog=new T.FogExp2('#4f9a82',.022);
+const cam=new T.PerspectiveCamera(50,1,.1,200),ctl=new T.OrbitControls(cam,$('stage'));ctl.enableDamping=true;ctl.enablePan=false;ctl.maxPolarAngle=1.62;
+sc.add(new T.HemisphereLight('#dff8ff','#1d4a22',.8));const sun=new T.DirectionalLight('#ffe7b0',.9);sun.position.set(12,25,8);sun.castShadow=true;sun.shadow.camera.left=sun.shadow.camera.bottom=-25;sun.shadow.camera.right=sun.shadow.camera.top=25;sc.add(sun);
+const mat=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:new T.Color(c).convertSRGBToLinear(),roughness:.8,side:T.DoubleSide},o));
+const picks=[];
+function add(g,m,x,y,z,parent){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;(parent||sc).add(o);return o}
+function info(o,t){o.userData.t=t;picks.push(o);return o}
+const gr=add(new T.CircleGeometry(70,48),mat('#2f6b2c'),0,0,0);gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;gr.castShadow=false;
+const ball=new T.IcosahedronGeometry(1,1),trunk=new T.CylinderGeometry(.25,.5,1,8),leaf=new T.SphereGeometry(1,8,5);leaf.scale(.16,.03,1);leaf.translate(0,0,.9);
+const greens=['#1f7a3a','#2e9447','#15612f','#4caf50'].map(c=>mat(c,{flatShading:true})),bark=mat('#5b3a24');
+function spot(min,max){const a=R(0,6.28),r=R(min,max);return[Math.cos(a)*r,Math.sin(a)*r]}
+const trunks=[];for(let i=0;i<130;i++){const[x,z]=spot(9,45),h=R(6,13);trunks.push([x,z,h]);const t=info(add(trunk,bark,x,h/2,z),'Canopy tree: its leafy roof keeps the forest cool and damp.');t.scale.y=h;for(let j=0;j<4;j++)add(ball,greens[(i+j)%4],x+R(-1.5,1.5),h+R(-.8,1.2),z+R(-1.5,1.5)).scale.setScalar(R(.7,1.4))}
+function fronds(x,y,z,n,size,tilt){const g=new T.Group();g.position.set(x,y,z);sc.add(g);for(let i=0;i<n;i++){const l=add(leaf,greens[i%4],0,0,0,g);l.rotation.order='YXZ';l.rotation.set(-tilt-R(0,.3),i*6.28/n,0);l.scale.setScalar(size)}return g}
+for(let i=0;i<120;i++){const[x,z]=spot(3,30);info(fronds(x,.1,z,8,R(.5,1.1),.6).children[0],'Fern: it reproduces with tiny spores instead of seeds.')}
+for(let i=0;i<9;i++){const[x,z]=spot(8,18),h=R(2,4);add(trunk,bark,x,h/2,z).scale.set(.5,h,.5);info(fronds(x,h,z,11,1.6,.2).children[0],'Tree fern: the unfurling frond inspires the koru shape.')}
+const petal=['#ff5e3a','#ffd23f','#ff77b7','#f6f4ec','#8a5cff'].map(c=>mat(c,{emissive:c,emissiveIntensity:.12}));
+for(let i=0;i<220;i++){const[x,z]=spot(2,24),h=R(.2,.7);add(trunk,greens[0],x,h/2,z).scale.set(.1,h,.1);info(add(ball,petal[i%5],x,h,z),'Flower: nectar here feeds butterflies and bees.').scale.set(.17,.09,.17)}
+for(let i=0;i<30;i++){const[x,z]=spot(3,20);add(trunk,petal[3],x,.15,z).scale.set(.25,.3,.25);info(add(new T.SphereGeometry(.22,12,8,0,6.3,0,1.6),mat(i%3?'#d8452e':'#2f7fe0'),x,.3,z),'Fungus: it breaks down fallen wood and returns food to the soil.')}
+for(let i=0;i<40;i++){const[x,z]=spot(6,28);info(add(ball,mat('#66736a',{flatShading:true}),x,.1,z),'Mossy rock: a damp home for tiny insects.').scale.set(R(.3,1),R(.2,.7),R(.3,1))}
+const pond=info(add(new T.CircleGeometry(4,40),mat('#2aa7c9',{roughness:.1,metalness:.3,transparent:true,opacity:.85}),-7,.04,-5),'Stream pool: clean fresh water supports eels, frogs and insects.');pond.rotation.x=-Math.PI/2;
+const fall=[];for(let i=0;i<70;i++)fall.push(add(ball,mat('#d8f6ff',{transparent:true,opacity:.7}),-10+R(-.6,.6),R(0,7),-8)),fall[i].scale.set(.08,.35,.08);
+info(add(new T.BoxGeometry(3,7,1),mat('#4a5a50'),-10,3.5,-9),'Waterfall: splashing water adds air to the stream.');
+const frog=new T.Group();frog.position.set(-4,.3,-3);sc.add(frog);info(add(ball,greens[3],0,0,0,frog),'Frog: its thin skin makes it sensitive to pollution.').scale.set(.4,.25,.45);[-.18,.18].forEach(x=>add(ball,petal[1],x,.25,.3,frog).scale.setScalar(.09));
+function tex(kind,c){const v=document.createElement('canvas');v.width=v.height=256;const g=v.getContext('2d');g.fillStyle=c[kind];g.fillRect(0,0,256,256);const oy=kind?210:80;
+const gd=g.createRadialGradient(0,oy,10,0,oy,260);gd.addColorStop(0,'#0007');gd.addColorStop(.4,'#0000');gd.addColorStop(.8,'#fff3');g.fillStyle=gd;g.fillRect(0,0,256,256);
+g.strokeStyle=g.fillStyle=c[2];g.lineWidth=s.p==1?6:2;for(let a=-1.2;a<1.3;a+=.3){g.beginPath();g.moveTo(0,oy);g.quadraticCurveTo(110,oy+a*40,270,oy+a*170);g.stroke()}
+for(let i=0;i<5;i++){const x=90+i%3*55,y=45+i*42;g.beginPath();if(s.p==0){g.arc(x,y,16-i,0,7);g.fill()}if(s.p==2){g.lineWidth=7;g.arc(x,y,22,0,7);g.stroke()}}
+const t=new T.CanvasTexture(v);t.encoding=T.sRGBEncoding;return t}
+function outline(k){const h=new T.Shape();h.moveTo(0,.1);if(!k){h.bezierCurveTo(.5,1.7,2,2.2,2.4,1.6);h.bezierCurveTo(2.6,1,2,.2,1.5,.05);h.lineTo(0,0)}else{h.bezierCurveTo(1,0,2,-.4,1.7,-1.1);h.bezierCurveTo(1.6,-1.9,.8,-2,.5,-1.5);h.lineTo(0,-.2)}
+const g=new T.ShapeGeometry(h,24),p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,p.getX(i)/2.5,k?(p.getY(i)+2)/2.1:p.getY(i)/2.1);return g}
+const wingG=[outline(0),outline(1)];
+function butterfly(d,size){const g=new T.Group(),wm=[0,1].map(k=>new T.MeshStandardMaterial({map:tex(k,d.c),side:T.DoubleSide,roughness:.45,metalness:.15,emissive:0x222222})),bm=mat(d.c[3]),rim=new T.LineBasicMaterial({color:d.c[2]});
+g.wings=[1,-1].map(side=>{const piv=new T.Group(),w=new T.Group();w.scale.x=side;[0,1].forEach(k=>{add(wingG[k],wm[k],0,0,k*-.02,w);const pts=wingG[k].parameters.shapes.getPoints(30);w.add(new T.LineLoop(new T.BufferGeometry().setFromPoints(pts),rim))});piv.add(w);g.add(piv);return piv});
+add(ball,bm,0,-.45,0,g).scale.set(.13,.75,.13);add(ball,bm,0,.3,0,g).scale.set(.17,.3,.17);add(ball,bm,0,.7,0,g).scale.setScalar(.17);
+[1,-1].forEach(x=>{const q=new T.QuadraticBezierCurve3(new T.Vector3(0,.8,0),new T.Vector3(x*.15,1.5,.2),new T.Vector3(x*.6,1.75,.3));add(new T.TubeGeometry(q,12,.02,5),bm,0,0,0,g);add(ball,bm,x*.6,1.75,.3,g).scale.setScalar(.06)});
+g.scale.setScalar(size);g.wm=wm;g.bm=bm;g.rim=rim;sc.add(g);return g}
+const hero=butterfly(s,1);
+const wild=[];for(let i=0;i<14;i++){const k=Object.values(C),b=butterfly({c:[k[i%8],k[(i+3)%8],'#141c3a','#141c3a']},R(.15,.3));b.o=[...spot(3,16),R(1,5),R(0,9)];info(b.children[2],'Wild butterfly: it tastes with its feet.');wild.push(b)}
+const bugs=[];for(let i=0;i<16;i++){const g=new T.Group(),fly=i<8;sc.add(g);info(add(ball,mat(fly?'#19d3c5':'#c22b1f',{metalness:.5,roughness:.3}),0,0,0,g),fly?'Dragonfly: it can hover and fly backwards.':'Beetle: hard wing cases protect its flying wings.').scale.set(.12,.09,fly?.45:.17);if(fly)[1,-1].forEach(x=>add(ball,mat('#ffffff',{transparent:true,opacity:.45}),x*.3,.05,0,g).scale.set(.3,.01,.08));g.o=[...spot(3,14),fly?R(.8,2.5):.1,R(0,9)];bugs.push(g)}
+const fg=new T.BufferGeometry(),fp=[];for(let i=0;i<300;i++)fp.push(R(-25,25),R(.3,8),R(-25,25));fg.setAttribute('position',new T.Float32BufferAttribute(fp,3));const flies=new T.Points(fg,new T.PointsMaterial({color:'#fff3a0',size:.09}));sc.add(flies);
+ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;ren.shadowMap.type=T.PCFSoftShadowMap;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;sun.color.set('#ffd28a');sun.intensity=1.5;
+function cv(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new T.CanvasTexture(c)}
+const sky=new T.Mesh(new T.SphereGeometry(90,24,16),new T.MeshBasicMaterial({side:T.BackSide,fog:false,map:cv(4,256,g=>{const l=g.createLinearGradient(0,0,0,256);[[0,'#1d5f86'],[.33,'#8fd0c8'],[.47,'#ffe6b0'],[.55,'#4f9a82'],[1,'#123524']].forEach(a=>l.addColorStop(...a));g.fillStyle=l;g.fillRect(0,0,4,256)})}));sc.add(sky);
+const soil=cv(256,256,g=>{g.fillStyle='#35602a';g.fillRect(0,0,256,256);for(let i=0;i<3000;i++){g.fillStyle=['#2a4a1e','#4d7c32','#6b5a2e','#22401b','#7d9a3c'][i%5];g.beginPath();g.ellipse(R(0,256),R(0,256),R(1,6),R(1,3),R(0,3),0,7);g.fill()}});soil.wrapS=soil.wrapT=T.RepeatWrapping;soil.repeat.set(24,24);soil.encoding=T.sRGBEncoding;gr.material.map=soil;gr.material.color.set('#ffffff');
+const wind={value:0},dummy=new T.Object3D();
+function scatter(geo,n,col,place,sway){const m=mat('#ffffff');m.onBeforeCompile=sh=>{sh.uniforms.time=wind;sh.vertexShader='uniform float time;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(time*1.6+instanceMatrix[3].x+instanceMatrix[3].z)*'+sway+';')};const im=new T.InstancedMesh(geo,m,n),c=new T.Color();for(let i=0;i<n;i++){place(dummy,i);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);im.setColorAt(i,c.set(col[i%col.length]).convertSRGBToLinear())}im.receiveShadow=true;sc.add(im)}
+const blade=new T.ConeGeometry(.04,1,3);blade.translate(0,.5,0);
+scatter(blade,9000,['#4f9a35','#2f7a2c','#7ab541','#3d8a3a'],d=>{const[x,z]=spot(1,32);d.position.set(x,0,z);d.rotation.set(R(-.4,.4),R(0,6),R(-.4,.4));d.scale.set(1,R(.15,.6),1)},'position.y*.15');
+const foliage=['#1f6e34','#2f8f45','#57a83f','#14532d','#8abf4a'];
+scatter(leaf.clone(),7000,foliage,(d,i)=>{const t=trunks[i%trunks.length];d.position.set(t[0]+R(-2.4,2.4),t[2]+R(-1.6,2),t[1]+R(-2.4,2.4));d.rotation.set(R(-1,1),R(0,6),R(-1,1));d.scale.setScalar(R(.25,.55))},'.08');
+scatter(leaf.clone(),3000,foliage,(d,i)=>{if(!(i%20))d.userData.c=spot(5,34);const[x,z]=d.userData.c;d.position.set(x+R(-1,1),R(.1,1.3),z+R(-1,1));d.rotation.set(R(-.8,.8),R(0,6),R(-.8,.8));d.scale.setScalar(R(.2,.5))},'.05');
+for(let i=0;i<45;i++){const t=trunks[i*2%trunks.length],x=t[0]+R(-1.5,1.5),z=t[1]+R(-1.5,1.5);const q=new T.QuadraticBezierCurve3(new T.Vector3(x,t[2],z),new T.Vector3(x+R(-1,1),t[2]*.5,z),new T.Vector3(x+R(-.5,.5),R(1.5,4),z));add(new T.TubeGeometry(q,10,.035,4),greens[2],0,0,0)}
+const ray_=cv(64,256,g=>{const l=g.createLinearGradient(0,0,64,0);l.addColorStop(0,'#0000');l.addColorStop(.5,'#fff2b8');l.addColorStop(1,'#0000');g.fillStyle=l;g.fillRect(0,0,64,256);g.globalCompositeOperation='destination-in';const v=g.createLinearGradient(0,0,0,256);v.addColorStop(0,'#0000');v.addColorStop(.3,'#000');v.addColorStop(1,'#0000');g.fillStyle=v;g.fillRect(0,0,64,256)});
+const shafts=[];for(let i=0;i<16;i++){const[x,z]=spot(4,22),m=add(new T.PlaneGeometry(R(1,3),18),new T.MeshBasicMaterial({map:ray_,transparent:true,opacity:.14,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}),x,7,z);m.castShadow=false;m.rotation.z=-.4;shafts.push(m)}
+const glow=cv(64,64,g=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(1,'#fff0');g.fillStyle=r;g.fillRect(0,0,64,64)});
+function sprite(c,size,op,x,y,z){const p=new T.Sprite(new T.SpriteMaterial({map:glow,color:c,transparent:true,opacity:op,depthWrite:false,blending:T.AdditiveBlending}));p.position.set(x,y,z);p.scale.setScalar(size);sc.add(p);return p}
+sprite('#ffcf7a',40,.8,30,38,-60);for(let i=0;i<30;i++){const[x,z]=spot(6,30);sprite('#bfe8d8',R(5,11),.06,x,R(.5,2),z)}
+flies.material.map=glow;flies.material.size=.22;flies.material.transparent=true;flies.material.depthWrite=false;flies.material.blending=T.AdditiveBlending;
+const nectar=[];for(let i=0;i<20;i++){const[x,z]=spot(3,24),p=sprite('#ffd23f',.9,.95,x,R(1,6),z);p.visible=false;nectar.push(p)}
+let ride=false,yaw=0,alt=3,got=0,steer=null,sx=0,sy=0;
+function setRide(on){ride=on;document.body.classList.toggle('fly',on);$('count').textContent='✨ 0 / 20';ctl.enabled=!on;cam.fov=50;cam.updateProjectionMatrix();$('boost').hidden=!on;$('ride').setAttribute('aria-pressed',on);$('ride').textContent=on?'Stop flying':'🦋 Fly as my butterfly';nectar.forEach(p=>p.visible=on);got=0;sx=sy=0;if(on){alt=Math.max(hero.position.y,1.5);yaw=hero.rotation.y;follow=false;$('follow').setAttribute('aria-pressed',false);tip('You are the butterfly! Drag or use WASD to fly. Hold Space or a second finger to boost.')}else{ctl.target.copy(hero.position);follow=true;$('follow').setAttribute('aria-pressed',true);tip(HELP[2])}}
+$('exit').onclick=()=>setRide(false);addEventListener('keydown',e=>{if(e.key=='Escape'&&ride)setRide(false)});
+const fingers=new Set;$('stage').addEventListener('pointerdown',e=>fingers.add(e.pointerId));['pointerup','pointercancel'].forEach(n=>addEventListener(n,e=>fingers.delete(e.pointerId)));
+$('ride').onclick=e=>{e.target.blur();setRide(!ride)};
+$('boost').onpointerdown=()=>keys[' ']=1;$('boost').onpointerup=$('boost').onpointerleave=$('boost').onpointercancel=()=>delete keys[' '];
+$('stage').addEventListener('pointerdown',e=>{if(e.isPrimary)steer=[e.clientX,e.clientY]});
+addEventListener('pointermove',e=>{if(!ride||!steer||!e.isPrimary)return;const c=v=>Math.max(-1,Math.min(1,v/80));sx=c(e.clientX-steer[0]);sy=c(steer[1]-e.clientY)});
+['pointerup','pointercancel'].forEach(n=>addEventListener(n,()=>{steer=null;sx=sy=0}));
+function flyAs(dt,t){const c=v=>Math.max(-1,Math.min(1,v)),turn=c((keys.d?1:0)-(keys.a?1:0)+sx),up=c((keys.w?1:0)-(keys.s?1:0)+sy),sp=keys[' ']||fingers.size>1?10:4.5,p=hero.position;yaw-=turn*dt*2.2;alt=Math.max(.6,Math.min(11,alt+up*dt*4));const dx=-Math.sin(yaw),dz=-Math.cos(yaw);p.x+=dx*sp*dt;p.z+=dz*sp*dt;p.y+=(alt+Math.sin(t*7)*.08-p.y)*.15;const d=Math.hypot(p.x,p.z);if(d>32){p.x*=32/d;p.z*=32/d;yaw+=dt*3}trunks.forEach(q=>{const a=p.x-q[0],b=p.z-q[1],l=Math.hypot(a,b);if(l<.8&&l>0&&p.y<q[2]){p.x=q[0]+a/l*.8;p.z=q[1]+b/l*.8}});hero.scale.setScalar(.4);hero.rotation.set(-1.15+up*.45,yaw,-turn*.5,'YXZ');side.set(p.x-dx*3.2,p.y+1.1,p.z-dz*3.2);cam.position.lerp(side,1-Math.exp(-dt*6));const fov=keys[' ']||fingers.size>1?64:50;cam.fov+=(fov-cam.fov)*.08;cam.updateProjectionMatrix();cam.lookAt(p.x+dx*2,p.y+.2,p.z+dz*2);nectar.forEach(n=>{if(n.visible&&n.position.distanceTo(p)<1){n.visible=false;got++;$('count').textContent='✨ '+got+' / 20';tip(got<20?'Nectar collected: '+got+' of 20':'All 20 collected. The forest thanks you!')}})}
+function paint(){[0,1].forEach(k=>{hero.wm[k].map.dispose();hero.wm[k].map=tex(k,s.c)});hero.bm.color.set(s.c[3]).convertSRGBToLinear();hero.rim.color.set(s.c[2])}
+function btn(box,label,on,fn,bg){const b=document.createElement('button');b.textContent=bg?'':label;if(bg){b.className='sw';b.style.background=bg;b.title=label;b.setAttribute('aria-label',label)}b.setAttribute('aria-pressed',on);b.onclick=fn;$(box).append(b)}
+let boost=0;
+function ui(){['parts','colours','pats'].forEach(i=>$(i).textContent='');P.forEach((n,i)=>btn('parts',n,i==part,()=>{part=i;ui()}));Object.entries(C).forEach(([n,h])=>btn('colours',n,s.c[part]==h,()=>change(()=>s.c[part]=h),h));PT.forEach((n,i)=>btn('pats',n,s.p==i,()=>change(()=>s.p=i)))}
+function change(f){hist.push(JSON.stringify(s));f();paint();ui();boost=1}
+const HELP=['Choose a part, then a colour. Drag to turn your butterfly around.','Type a name or ask for ideas, then release it.','Explore the rainforest and tap things to discover them.'];
+let tipT;const tip=t=>{const e=$('tip');e.textContent=t;e.classList.add('show');clearTimeout(tipT);tipT=setTimeout(()=>e.classList.remove('show'),5000)};
+function frame(){const narrow=innerWidth<700;if(mode<2){hero.position.set(0,3,0);ctl.target.set(0,narrow?1.2:3,0);cam.position.set(0,narrow?2:3.6,narrow?12:7.5);ctl.minDistance=4;ctl.maxDistance=14}}
+function go(n){mode=n;[0,1,2].forEach(i=>$('s'+i).hidden=i!=n);$('pad').hidden=n!=2;tip(HELP[n])}
+$('n1').onclick=()=>go(1);$('b0').onclick=()=>go(0);
+$('undo').onclick=()=>{if(hist.length){s=JSON.parse(hist.pop());paint();ui()}};
+$('rand').onclick=()=>change(()=>{const v=Object.values(C);s={c:s.c.map(()=>v[R(0,8)|0]),p:R(0,3)|0}});
+const NAMES=['Aroha','Kōwhai','Ember','Skye','Mango','Pip','Luna','Sunny','Bluebell','Comet','Fern','Maple','Nova','Pebble','Zephyr','Clover','Marigold','Echo','Willow','Sparky','Tui','Indigo','Peaches','Rio'];
+let page=0;const order=[...NAMES].sort(()=>Math.random()-.5);
+function show(){$('sugg').textContent='';order.slice(page*8,page*8+8).forEach(n=>btn('sugg',n,$('name').value==n,()=>{$('name').value=n;show()}))}
+$('more').onclick=()=>{page=(page+1)%3;show()};$('name').oninput=show;$('name').onkeydown=e=>{if(e.key=='Enter')$('release').click()};show();
+$('release').onclick=()=>{const n=$('name').value.trim()||'Flicker';go(2);$('done').textContent=n+' is flying!';flight=0;follow=true;$('follow').setAttribute('aria-pressed',true);ctl.minDistance=2;ctl.maxDistance=30};
+$('again').onclick=()=>{setRide(false);$('name').value='';show();hist=[];go(0);frame();hero.rotation.set(0,0,0);hero.scale.setScalar(1)};
+$('follow').onclick=()=>{follow=!follow;$('follow').setAttribute('aria-pressed',follow)};
+$('big').onclick=e=>e.target.setAttribute('aria-pressed',document.body.classList.toggle('big'));
+$('say').onclick=()=>{try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(HELP[mode]))}catch(e){}};
+let ac,chirp;
+$('snd').onclick=e=>{const on=e.target.getAttribute('aria-pressed')!='true';e.target.setAttribute('aria-pressed',on);clearInterval(chirp);if(!on)return ac&&ac.suspend();
+if(!ac){ac=new AudioContext();const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R(-1,1);const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;n.loop=true;f.frequency.value=700;g.gain.value=.06;n.connect(f).connect(g).connect(ac.destination);n.start()}ac.resume();
+chirp=setInterval(()=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime,f=R(1800,3600);o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.4,t+.12);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2)},900)};
+const keys={};onkeydown=e=>{if(e.target.tagName!='INPUT')keys[e.key.toLowerCase().replace('arrowup','w').replace('arrowdown','s').replace('arrowleft','a').replace('arrowright','d')]=1};onkeyup=()=>{for(const k in keys)delete keys[k]};
+document.querySelectorAll('#pad button').forEach(b=>{b.onpointerdown=()=>keys[b.dataset.k]=1;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>delete keys[b.dataset.k]});
+document.querySelectorAll('.glass').forEach(g=>g.onpointermove=e=>{const r=g.getBoundingClientRect();g.style.setProperty('--mx',e.clientX-r.left+'px');g.style.setProperty('--my',e.clientY-r.top+'px')});
+const ray=new T.Raycaster();let down;
+$('stage').addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+$('stage').addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6||mode<2)return;ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);const h=ray.intersectObjects(picks)[0];if(h)tip(h.object.userData.t)});
+(async()=>{const d=window.claude?await claude.use('downloads'):{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}};if(!d)return;$('save').hidden=false;$('save').onclick=()=>{ren.render(sc,cam);$('stage').toBlob(async b=>{try{await d.save({filename:'my-butterfly.png',data:b})}catch(e){tip('Not saved. You can try again.')}})}})();
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}onresize=size;size();frame();ui();go(0);
+const clock=new T.Clock(),v=new T.Vector3(),side=new T.Vector3();
+function flap(b,t,speed){const a=.15+Math.abs(Math.sin(t*speed))*.95;b.wings[0].rotation.y=-a;b.wings[1].rotation.y=a}
+(function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;boost=Math.max(0,boost-dt);
+flap(hero,t,mode==2?11:boost?14:2);
+wind.value=t;shafts.forEach((m,i)=>{m.material.opacity=.11+Math.sin(t*.6+i)*.06;m.rotation.y=Math.atan2(cam.position.x-m.position.x,cam.position.z-m.position.z)});nectar.forEach((n,i)=>n.scale.setScalar(.8+Math.sin(t*4+i)*.2));
+if(mode<2){hero.position.y=3+Math.sin(t*1.6)*.12}else if(ride){flyAs(dt,t)}else{flight+=dt;const a=flight*.3,k=Math.min(flight/4,1);v.set(Math.sin(a)*8*k,3+Math.sin(a*3)*1.2,(Math.cos(a)-1)*6*k);side.copy(v).sub(hero.position);hero.position.copy(v);hero.scale.setScalar(1-.45*k);if(side.lengthSq()>1e-6)hero.rotation.set(-1.15,Math.atan2(-side.x,-side.z),0,'YXZ');
+if(follow){side.copy(hero.position).sub(ctl.target).multiplyScalar(.06);ctl.target.add(side);cam.position.add(side)}
+const f=(keys.w?1:0)-(keys.s?1:0),r=(keys.d?1:0)-(keys.a?1:0);if(f||r){follow=false;$('follow').setAttribute('aria-pressed',false);cam.getWorldDirection(v);v.y=0;v.normalize();side.set(-v.z,0,v.x);v.multiplyScalar(f).addScaledVector(side,r).multiplyScalar(dt*6);cam.position.add(v);ctl.target.add(v)}}
+wild.forEach(b=>{const[x,z,y,p]=b.o,a=t*.5+p;b.position.set(x+Math.sin(a)*2,y+Math.sin(a*2.3)*.5,z+Math.cos(a)*2);b.rotation.set(-1.2,a-Math.PI/2,0,'YXZ');flap(b,t+p,9)});
+bugs.forEach((g,i)=>{const[x,z,y,p]=g.o,q=i<8?1.5:.2,a=t*q+p;g.position.set(x+Math.sin(a)*1.5,y+(i<8?Math.sin(a*3)*.3:0),z+Math.cos(a)*1.5);g.rotation.y=a+Math.PI/2});
+fall.forEach(d=>{d.position.y-=dt*6;if(d.position.y<0)d.position.y=7});frog.position.y=.3+Math.max(0,Math.sin(t*1.3)-.8)*3;flies.position.y=Math.sin(t*.7)*.4;pond.scale.setScalar(1+Math.sin(t*2)*.01);
+if(!ride)ctl.update();cam.position.y=Math.max(cam.position.y,.6);ren.render(sc,cam)})();
+</script></body></html>
